@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Secure Portal</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif;background:linear-gradient(135deg,#0a0a14 0%,#1a1a2e 50%,#16213e 100%);color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px}
+.gate-box{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:40px;text-align:center;max-width:400px;width:100%;backdrop-filter:blur(10px);box-shadow:0 8px 32px rgba(0,0,0,0.3)}
+.logo{font-size:48px;margin-bottom:10px}
+h2{margin:0 0 25px;font-size:24px;background:linear-gradient(135deg,#e94560,#ff6b6b);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+input{width:100%;padding:14px;margin:10px 0;border:1px solid rgba(255,255,255,0.2);border-radius:10px;background:rgba(0,0,0,0.3);color:#fff;font-size:16px;transition:border-color 0.3s}
+input:focus{outline:none;border-color:#e94560}
+input::placeholder{color:rgba(255,255,255,0.5)}
+.btn{width:100%;padding:14px;background:linear-gradient(135deg,#e94560,#ff6b6b);color:#fff;border:none;border-radius:10px;cursor:pointer;font-weight:bold;margin-top:10px;font-size:16px;transition:transform 0.2s,box-shadow 0.2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 5px 20px rgba(233,69,96,0.4)}
+.btn:active{transform:scale(0.98)}
+.tab-btn{background:transparent;border:1px solid #e94560;color:#e94560;width:48%;padding:10px;border-radius:8px;cursor:pointer;font-size:14px;transition:all 0.3s}
+.tab-btn.active{background:linear-gradient(135deg,#e94560,#ff6b6b);color:#fff;border-color:transparent}
+#msg{margin-top:15px;font-size:14px;font-weight:600;min-height:20px}
+.admin-link{margin-top:25px;font-size:12px;color:#666;cursor:pointer;text-decoration:underline;transition:color 0.3s}
+.admin-link:hover{color:#e94560}
+.admin-box{display:none;margin-top:15px;border-top:1px solid #333;padding-top:15px;animation:slideDown 0.3s ease}
+@keyframes slideDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+.admin-btn{background:linear-gradient(135deg,#f39c12,#e67e22)}
+.forgot-link{font-size:12px;color:#888;margin-top:10px;cursor:pointer}
+.forgot-link:hover{color:#e94560}
+.loading{display:none;width:20px;height:20px;border:2px solid rgba(255,255,255,0.3);border-top:2px solid #e94560;border-radius:50%;animation:spin 1s linear infinite;margin:10px auto}
+@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="gate-box">
+<div class="logo">🔐</div>
+<h2>Premium Portal</h2>
+<div style="display:flex;justify-content:space-between;margin-bottom:20px">
+<button class="tab-btn active" onclick="switchTab('login')" id="tabLogin">Login</button>
+<button class="tab-btn" onclick="switchTab('register')" id="tabReg">Register</button>
+</div>
+<div id="formArea">
+<input type="email" id="email" placeholder="Email Address" required autocomplete="email">
+<input type="password" id="password" placeholder="Password" required autocomplete="current-password">
+<div class="loading" id="loading"></div>
+<button class="btn" id="actionBtn" onclick="handleAuth()">Login</button>
+</div>
+<div id="msg"></div>
+<p class="forgot-link" onclick="forgotPassword()" style="display:none" id="forgotLink">Forgot Password?</p>
+<p class="admin-link" onclick="toggleAdmin()">⚙️ Admin Access</p>
+<div id="adminBox" class="admin-box">
+<input type="password" id="adminPass" placeholder="Admin Password...">
+<button class="btn admin-btn" onclick="openAdmin()">Open Admin Panel</button>
+</div>
+</div>
+<script>
+let mode='login';
+function initStorage(){
+if(!localStorage.getItem('portalUsers'))localStorage.setItem('portalUsers',JSON.stringify([]));
+if(!localStorage.getItem('adminPassword'))localStorage.setItem('adminPassword','admin@gmail.com123');
+if(!localStorage.getItem('siteFolders'))localStorage.setItem('siteFolders',JSON.stringify([]));
+if(!localStorage.getItem('sitePopups'))localStorage.setItem('sitePopups',JSON.stringify([]));
+}
+initStorage();
+function switchTab(newMode){
+mode=newMode;
+document.getElementById('tabLogin').classList.toggle('active',mode==='login');
+document.getElementById('tabReg').classList.toggle('active',mode==='register');
+document.getElementById('actionBtn').innerText=mode==='login'?'Login':'Send Request';
+document.getElementById('msg').innerText='';
+document.getElementById('forgotLink').style.display=mode==='login'?'block':'none';
+}
+function handleAuth(){
+const email=document.getElementById('email').value.trim().toLowerCase();
+const pass=document.getElementById('password').value;
+const msg=document.getElementById('msg');
+const loading=document.getElementById('loading');
+const btn=document.getElementById('actionBtn');
+if(!email||!pass){msg.style.color='#e74c3c';msg.innerText='❌ Email and Password required!';return}
+loading.style.display='block';btn.disabled=true;
+setTimeout(()=>{
+let users=JSON.parse(localStorage.getItem('portalUsers'))||[];
+let existingUser=users.find(u=>u.email===email);
+if(mode==='register'){
+if(existingUser){msg.style.color='#e74c3c';msg.innerText='❌ Email already registered!'}
+else{
+users.push({email:email,pass:pass,status:'pending',privateAccess:[],registeredAt:new Date().toISOString()});
+localStorage.setItem('portalUsers',JSON.stringify(users));
+msg.style.color='#2ecc71';msg.innerText='✅ Request sent! Wait for admin approval.';
+document.getElementById('email').value='';document.getElementById('password').value='';
+}
+}else{
+if(!existingUser){msg.style.color='#e74c3c';msg.innerText='❌ Account not found. Register first!'}
+else if(existingUser.status==='pending'){msg.style.color='#f1c40f';msg.innerText='⏳ Approval pending. Contact Admin.'}
+else if(existingUser.status==='rejected'){msg.style.color='#e74c3c';msg.innerText='❌ Request rejected by Admin.'}
+else if(existingUser.status==='approved'){
+if(existingUser.pass===pass){
+sessionStorage.setItem('activeUser',email);
+msg.style.color='#2ecc71';msg.innerText='✅ Login successful! Redirecting...';
+setTimeout(()=>{window.location.href='dashboard.html'},1500);
+}else{msg.style.color='#e74c3c';msg.innerText='❌ Wrong password!'}
+}
+}
+loading.style.display='none';btn.disabled=false;
+},800);
+}
+function forgotPassword(){
+const email=document.getElementById('email').value.trim().toLowerCase();
+if(!email){document.getElementById('msg').style.color='#e74c3c';document.getElementById('msg').innerText='❌ Enter email first!';return}
+let users=JSON.parse(localStorage.getItem('portalUsers'))||[];
+let user=users.find(u=>u.email===email);
+if(!user){document.getElementById('msg').style.color='#e74c3c';document.getElementById('msg').innerText='❌ Account not found!'}
+else{
+const newPass=prompt('Enter new password:');
+if(newPass&&newPass.length>=4){user.pass=newPass;localStorage.setItem('portalUsers',JSON.stringify(users));document.getElementById('msg').style.color='#2ecc71';document.getElementById('msg').innerText='✅ Password updated! Login now.'}
+else if(newPass){document.getElementById('msg').style.color='#e74c3c';document.getElementById('msg').innerText='❌ Password must be 4+ chars!'}
+}
+}
+function toggleAdmin(){const box=document.getElementById('adminBox');box.style.display=box.style.display==='none'?'block':'none'}
+function openAdmin(){
+const input=document.getElementById('adminPass').value;
+const current=localStorage.getItem('adminPassword')||'admin@gmail.com123';
+if(input===current){sessionStorage.setItem('isAdmin','true');window.location.href='admin.html'}
+else{document.getElementById('msg').style.color='#e74c3c';document.getElementById('msg').innerText='❌ Wrong Admin Password!'}
+}
+document.getElementById('password').addEventListener('keypress',function(e){if(e.key==='Enter')handleAuth()});
+document.getElementById('adminPass').addEventListener('keypress',function(e){if(e.key==='Enter')openAdmin()});
+</script>
+</body>
+</html>

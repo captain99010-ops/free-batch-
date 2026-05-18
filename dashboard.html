@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Premium Dashboard</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0a0a14;color:#fff;min-height:100vh}
+.header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333;padding:15px 20px;background:#0a0a14;position:sticky;top:0;z-index:100}
+.header h2{margin:0;font-size:18px}
+.folder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:15px;margin-top:20px;padding:0 20px}
+.card{background:#1e1e24;padding:15px;border-radius:12px;border:1px solid #333;text-align:center;transition:transform 0.2s,border-color 0.2s}
+.card:hover{transform:translateY(-3px);border-color:#e94560}
+.thumb{width:100%;height:160px;object-fit:cover;border-radius:8px;margin-bottom:10px;background:#000}
+.btn{padding:10px 18px;background:#e94560;color:#fff;text-decoration:none;border-radius:6px;display:inline-block;cursor:pointer;border:none;margin:5px;transition:transform 0.1s;font-size:14px;font-weight:600}
+.btn:active{transform:scale(0.95)}
+.btn-blue{background:#3498db}
+.btn-green{background:#2ecc71}
+.btn-orange{background:#f39c12}
+.btn-purple{background:#9b59b6}
+.btn-red{background:#e74c3c}
+
+/* Video Overlay */
+.video-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:#000;z-index:999;display:none;flex-direction:column}
+.video-header{display:flex;justify-content:space-between;align-items:center;padding:10px 15px;background:#1e1e24;border-bottom:1px solid #333}
+.video-title{font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.video-container{flex:1;display:flex;align-items:center;justify-content:center;background:#000;position:relative}
+#nativePlayer{width:100%;height:100%;max-height:100vh}
+
+/* Custom Controls */
+.custom-controls{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,0.9));padding:20px 15px 15px;display:flex;flex-direction:column;gap:10px;opacity:0;transition:opacity 0.3s}
+.video-container:hover .custom-controls,.custom-controls.show{opacity:1}
+.control-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.control-btn{background:rgba(255,255,255,0.2);border:none;color:#fff;width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:background 0.2s}
+.control-btn:hover{background:rgba(255,255,255,0.4)}
+.control-btn.active{background:#e94560}
+.progress-bar{flex:1;height:6px;background:rgba(255,255,255,0.3);border-radius:3px;cursor:pointer;position:relative}
+.progress-fill{height:100%;background:#e94560;border-radius:3px;width:0%;transition:width 0.1s}
+.time-display{font-size:12px;color:#fff;min-width:100px;text-align:center}
+.speed-menu{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.95);border-radius:10px;padding:10px;display:none;flex-direction:column;gap:5px;z-index:100;border:1px solid #333}
+.speed-menu.show{display:flex}
+.speed-option{padding:8px 20px;background:transparent;border:none;color:#fff;cursor:pointer;border-radius:5px;font-size:14px}
+.speed-option:hover,.speed-option.active{background:#e94560}
+.volume-slider{-webkit-appearance:none;width:100px;height:4px;background:rgba(255,255,255,0.3);border-radius:2px;outline:none}
+.volume-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:#e94560;border-radius:50%;cursor:pointer}
+
+/* PDF Overlay */
+.pdf-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:#0a0a14;z-index:999;display:none;flex-direction:column}
+.pdf-frame{width:100%;height:calc(100% - 50px);border:none;background:#fff}
+
+/* External Overlay - NO REDIRECT, stays in iframe */
+.external-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:#0a0a14;z-index:999;display:none;flex-direction:column}
+.external-header{display:flex;justify-content:space-between;align-items:center;padding:10px 15px;background:#1e1e24;border-bottom:1px solid #333}
+.external-frame{width:100%;height:calc(100% - 50px);border:none}
+.frame-loader{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;z-index:10}
+.spinner{border:3px solid #333;border-top:3px solid #e94560;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite;margin:0 auto 15px}
+@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+
+/* Badges */
+.type-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:bold;margin:5px 0}
+.badge-video{background:#e74c3c}
+.badge-pdf{background:#3498db}
+.badge-notes{background:#f39c12}
+.badge-dpp{background:#9b59b6}
+.badge-module{background:#1abc9c}
+.badge-folder{background:#555}
+.badge-lecture{background:#e67e22}
+.badge-external{background:#6c5ce7}
+.external-badge{display:inline-block;padding:5px 12px;background:linear-gradient(135deg,#6c5ce7,#a29bfe);border-radius:20px;font-size:11px;font-weight:bold;margin:5px 0;color:#fff}
+
+.loader{border:3px solid #333;border-top:3px solid #e94560;border-radius:50%;width:30px;height:30px;animation:spin 1s linear infinite;margin:20px auto}
+.section-title{padding:20px 20px 0;margin:0;font-size:20px}
+.content-meta{color:#aaa;font-size:12px;margin:5px 0}
+.content-actions{margin-top:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.no-content{color:#888;text-align:center;padding:40px}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2ecc71;color:#fff;padding:12px 24px;border-radius:8px;z-index:2000;display:none;font-weight:600}
+.toast.show{display:block;animation:slideUp 0.3s ease}
+@keyframes slideUp{from{transform:translateX(-50%) translateY(20px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+
+.zip-section{background:linear-gradient(135deg,#1e1e24,#2d2d3a);border:1px solid #e94560;border-radius:15px;padding:20px;margin:20px;text-align:center}
+.zip-section h3{color:#e94560;margin:0 0 15px}
+.zip-info{color:#aaa;font-size:14px;margin:10px 0}
+
+.warning-box{background:rgba(231,76,60,0.1);border:1px solid #e74c3c;border-radius:10px;padding:15px;margin:20px;text-align:center}
+.warning-box h4{color:#e74c3c;margin:0 0 10px}
+.warning-box p{color:#aaa;font-size:13px;margin:0}
+
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:#0a0a14}
+::-webkit-scrollbar-thumb{background:#333;border-radius:3px}
+
+/* LANDSCAPE MODE ENABLED */
+@media(orientation:landscape){
+.video-container{height:100vh}
+.video-overlay{position:fixed}
+}
+</style>
+</head>
+<body>
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<!-- External Site Overlay - NO REDIRECT -->
+<div class="external-overlay" id="externalOverlay">
+<div class="external-header">
+<span class="video-title" id="externalTitle">External Site</span>
+<div>
+<button class="btn btn-orange" onclick="reloadExternal()">🔄 Reload</button>
+<button class="btn btn-blue" onclick="closeExternal()">❌ Close</button>
+</div>
+</div>
+<div style="position:relative;flex:1">
+<div class="frame-loader" id="frameLoader">
+<div class="spinner"></div>
+<p style="color:#888">Loading external site...</p>
+</div>
+<iframe id="externalFrame" class="external-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+</div>
+</div>
+
+<!-- Video Player -->
+<div class="video-overlay" id="videoOverlay">
+<div class="video-header">
+<span class="video-title" id="videoTitle">Now Playing</span>
+<div>
+<button class="btn btn-orange" onclick="toggleFullscreen()">⛶ Fullscreen</button>
+<button class="btn btn-red" onclick="closeVideo()">❌ Close</button>
+</div>
+</div>
+<div class="video-container" id="videoContainer">
+<video id="nativePlayer" playsinline preload="metadata" style="max-width:100%;max-height:100%"></video>
+<div class="custom-controls" id="customControls">
+<div class="control-row">
+<div class="progress-bar" id="progressBar" onclick="seekVideo(event)">
+<div class="progress-fill" id="progressFill"></div>
+</div>
+</div>
+<div class="control-row">
+<button class="control-btn" id="playPauseBtn" onclick="togglePlayPause()">▶️</button>
+<button class="control-btn" id="volBoostBtn" onclick="toggleVolumeBoost()" title="Volume Boost">🔊</button>
+<input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="100" oninput="setVolume(this.value)">
+<span class="time-display" id="timeDisplay">0:00 / 0:00</span>
+<button class="control-btn" onclick="toggleSpeedMenu()">⚡ <span id="speedLabel">1x</span></button>
+<button class="control-btn" onclick="toggleOrientation()" title="Rotate Screen">📱</button>
+<button class="control-btn" onclick="togglePiP()" title="Picture in Picture">🖼️</button>
+</div>
+<div class="speed-menu" id="speedMenu">
+<button class="speed-option" onclick="setSpeed(0.5)">0.5x</button>
+<button class="speed-option" onclick="setSpeed(0.75)">0.75x</button>
+<button class="speed-option active" onclick="setSpeed(1)">1x</button>
+<button class="speed-option" onclick="setSpeed(1.25)">1.25x</button>
+<button class="speed-option" onclick="setSpeed(1.5)">1.5x</button>
+<button class="speed-option" onclick="setSpeed(2)">2x</button>
+</div>
+</div>
+</div>
+</div>
+
+<!-- PDF Overlay -->
+<div class="pdf-overlay" id="pdfOverlay">
+<div class="video-header">
+<span class="video-title" id="pdfTitle">Document</span>
+<button class="btn btn-red" onclick="closePdf()">❌ Close</button>
+</div>
+<iframe id="pdfFrame" class="pdf-frame"></iframe>
+</div>
+
+<!-- Main Content -->
+<div class="header">
+<h2>📚 Premium Content</h2>
+<div>
+<button class="btn btn-green" onclick="downloadAllZip()">📦 Download All</button>
+<button class="btn" onclick="logout()">🚪 Logout</button>
+</div>
+</div>
+
+<div class="zip-section" id="zipSection" style="display:none">
+<h3>📦 Download All Content</h3>
+<p class="zip-info">All accessible content in one ZIP file</p>
+<button class="btn btn-green" onclick="downloadAllZip()" style="font-size:16px;padding:12px 24px">⬇️ Download ZIP Now</button>
+</div>
+
+<div class="warning-box" id="externalWarning">
+<h4>⚠️ External Sites</h4>
+<p>Some sites may not load in iframe due to security. Use browser fullscreen for best experience.</p>
+</div>
+
+<h3 class="section-title">🔗 External Platforms</h3>
+<div id="externalList" class="folder-grid"></div>
+
+<h3 class="section-title">📂 Admin Content</h3>
+<div id="contentList" class="folder-grid"></div>
+
+<h3 class="section-title">📘 All Courses</h3>
+<div id="course-container" class="folder-grid">
+<div class="loader"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+<script>
+// ==================== AUTH CHECK ====================
+const activeEmail=sessionStorage.getItem('activeUser');
+if(!activeEmail){window.location.href='index.html'}
+
+// ==================== GLOBALS ====================
+let audioCtx=null,gainNode=null,sourceNode=null,isBoosted=false;
+let currentVideoUrl='',currentVideoTitle='',allContentUrls=[],currentExternalUrl='';
+
+// ==================== EXTERNAL SITES ====================
+const EXTERNAL_SITES=[
+{id:'nexttoppers',name:'Next Toppers',url:'https://nexttoppers.com',description:'CBSE Class 9-10 Study Platform',icon:'🎯',thumbnail:'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=400&h=200&fit=crop'},
+{id:'aarambh',name:'Aarambh Edustream',url:'https://aarambh-edustream.vercel.app',description:'HD Video Lessons & Practice',icon:'🚀',thumbnail:'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=400&h=200&fit=crop'}
+];
+
+// ==================== COURSE DATA ====================
+const COURSES=[
+{id:1,title:"Physics Complete Course",thumbnail:"https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=400&h=200&fit=crop",lessonCount:45,items:[
+{id:101,title:"Mechanics Lecture 1",type:"lecture",isVideo:true,duration:3600,thumbnail:"https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=400&h=200&fit=crop",videoUrl:"https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"},
+{id:102,title:"Electrostatics Notes",type:"notes",isVideo:false,thumbnail:"https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&h=200&fit=crop",pdfUrl:"https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"},
+{id:103,title:"Optics DPP",type:"dpp",isVideo:false,thumbnail:"https://images.unsplash.com/photo-1509228468518-180dd4864904?w=400&h=200&fit=crop",pdfUrl:"https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"}
+]},
+{id:2,title:"Chemistry Masterclass",thumbnail:"https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=400&h=200&fit=crop",lessonCount:38,items:[
+{id:201,title:"Organic Chemistry Basics",type:"lecture",isVideo:true,duration:2700,thumbnail:"https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=400&h=200&fit=crop",videoUrl:"https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"},
+{id:202,title:"Periodic Table Notes",type:"notes",isVideo:false,thumbnail:"https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&h=200&fit=crop",pdfUrl:"https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"}
+]},
+{id:3,title:"Mathematics Advanced",thumbnail:"https://images.unsplash.com/photo-1596495578065-6e0763fa1178?w=400&h=200&fit=crop",lessonCount:52,items:[
+{id:301,title:"Calculus Lecture 1",type:"lecture",isVideo:true,duration:4200,thumbnail:"https://images.unsplash.com/photo-1596495578065-6e0763fa1178?w=400&h=200&fit=crop",videoUrl:"https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"},
+{id:302,title:"Algebra DPP",type:"dpp",isVideo:false,thumbnail:"https://images.unsplash.com/photo-1509228468518-180dd4864904?w=400&h=200&fit=crop",pdfUrl:"https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"},
+{id:303,title:"Geometry Module",type:"module",isVideo:false,thumbnail:"https://images.unsplash.com/photo-1596495578065-6e0763fa1178?w=400&h=200&fit=crop",pdfUrl:"https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"}
+]},
+{id:4,title:"Biology Fundamentals",thumbnail:"https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=400&h=200&fit=crop",lessonCount:30,items:[
+{id:401,title:"Cell Biology",type:"lecture",isVideo:true,duration:3000,thumbnail:"https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=400&h=200&fit=crop",videoUrl:"https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"}
+]},
+{id:5,title:"English Grammar",thumbnail:"https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=400&h=200&fit=crop",lessonCount:25,items:[]}
+];
+
+// ==================== INIT ====================
+window.onload=function(){
+try{
+loadExternalSites();
+loadAdminContent();
+loadAllCourses();
+// Check for test video from admin
+const testUrl=sessionStorage.getItem('testVideoUrl');
+const testTitle=sessionStorage.getItem('testVideoTitle');
+if(testUrl){sessionStorage.removeItem('testVideoUrl');sessionStorage.removeItem('testVideoTitle');playVideo(testUrl,testTitle||'Test Video')}
+}catch(e){console.error('Init error:',e);showToast('❌ Error loading dashboard',true)}
+};
+
+// ==================== TOAST ====================
+function showToast(msg,isError){
+const toast=document.getElementById('toast');
+toast.innerText=msg;
+toast.style.background=isError?'#e74c3c':'#2ecc71';
+toast.classList.add('show');
+setTimeout(()=>toast.classList.remove('show'),3000);
+}
+
+// ==================== EXTERNAL SITES - NO REDIRECT ====================
+function loadExternalSites(){
+const container=document.getElementById('externalList');
+let html='';
+EXTERNAL_SITES.forEach(site=>{
+html+=`<div class="card">
+<img src="${site.thumbnail}" class="thumb" onerror="this.style.display='none'" loading="lazy">
+<h3>${site.icon} ${site.name}</h3>
+<span class="external-badge">EXTERNAL PLATFORM</span>
+<p class="content-meta">${site.description}</p>
+<div class="content-actions">
+<button class="btn btn-purple" onclick="openExternalSite('${site.url}','${site.name.replace(/'/g,"\'")}')">🌐 Open in App</button>
+</div>
+</div>`;
+});
+container.innerHTML=html||'<div class="no-content">No external sites configured.</div>';
+}
+
+function openExternalSite(url,title){
+currentExternalUrl=url;
+document.getElementById('externalTitle').innerText=title;
+document.getElementById('externalOverlay').style.display='flex';
+document.getElementById('frameLoader').style.display='block';
+const frame=document.getElementById('externalFrame');
+frame.src=url;
+// Hide loader after timeout
+setTimeout(()=>{document.getElementById('frameLoader').style.display='none'},5000);
+}
+
+function closeExternal(){
+document.getElementById('externalOverlay').style.display='none';
+document.getElementById('externalFrame').src='';
+currentExternalUrl='';
+}
+
+function reloadExternal(){
+if(currentExternalUrl){
+document.getElementById('frameLoader').style.display='block';
+document.getElementById('externalFrame').src=currentExternalUrl;
+setTimeout(()=>{document.getElementById('frameLoader').style.display='none'},5000);
+}
+}
+
+// ==================== ADMIN CONTENT ====================
+function loadAdminContent(){
+try{
+let users=JSON.parse(localStorage.getItem('portalUsers'))||[];
+let currentUser=users.find(u=>u.email===activeEmail);
+if(!currentUser){document.getElementById('contentList').innerHTML='<div class="no-content">❌ User data not found!</div>';return}
+if(!currentUser.privateAccess)currentUser.privateAccess=[];
+let content=JSON.parse(localStorage.getItem('siteFolders'))||[];
+let html='';let hasContent=false;allContentUrls=[];
+content.forEach(f=>{
+let hasAccess=f.type==='public'||(f.type==='private'&&currentUser.privateAccess.includes(f.id));
+if(hasAccess){
+hasContent=true;
+let badgeClass=f.contentType==='video'?'badge-video':f.contentType==='pdf'?'badge-pdf':f.contentType==='app'?'badge-external':'badge-notes';
+let actionButtons='';
+if(f.contentType==='video'){
+actionButtons=`<button class="btn" onclick="playVideo('${f.url}','${f.name.replace(/'/g,"\'")}')">▶️ Play</button>`;
+allContentUrls.push({url:f.url,name:f.name,type:'video'});
+}else if(f.contentType==='app'){
+actionButtons=`<button class="btn btn-blue" onclick="openExternalSite('${f.url}','${f.name.replace(/'/g,"\'")}')">🚀 Open</button>`;
+}else{
+actionButtons=`<button class="btn btn-blue" onclick="openPdf('${f.url}','${f.name.replace(/'/g,"\'")}')">📄 Open PDF</button>`;
+allContentUrls.push({url:f.url,name:f.name,type:'pdf'});
+}
+html+=`<div class="card">
+<img src="${f.thumb||''}" class="thumb" onerror="this.style.display='none'" loading="lazy">
+<h3>${f.name}</h3>
+<span class="type-badge ${badgeClass}">${f.contentType.toUpperCase()}</span>
+<p class="content-meta">${f.desc||''}</p>
+<div class="content-actions">${actionButtons}</div>
+</div>`;
+}
+});
+document.getElementById('contentList').innerHTML=hasContent?html:'<div class="no-content">No admin content available. Add content from Admin Panel.</div>';
+if(allContentUrls.length>0)document.getElementById('zipSection').style.display='block';
+}catch(e){console.error('Admin content error:',e);document.getElementById('contentList').innerHTML='<div class="no-content">Error loading content.</div>'}
+}
+
+// ==================== ALL COURSES ====================
+function loadAllCourses(){
+const container=document.getElementById('course-container');
+container.innerHTML='';
+COURSES.forEach(course=>{
+const card=document.createElement('div');
+card.className='card';
+card.innerHTML=`<img src="${course.thumbnail}" class="thumb" onerror="this.style.display='none'" loading="lazy">
+<h3>${course.title}</h3>
+<span class="type-badge badge-folder">COURSE</span>
+<p class="content-meta">Lessons: ${course.lessonCount}</p>
+<div class="content-actions">
+<button class="btn btn-blue" onclick="openCourse(${course.id},'${course.title.replace(/'/g,"\'")}')">📂 Open Course</button>
+</div>`;
+container.appendChild(card);
+});
+}
+
+function openCourse(id,title){
+const container=document.getElementById('course-container');
+container.innerHTML='<div class="loader"></div>';
+const course=COURSES.find(c=>c.id===id);
+if(!course||!course.items||course.items.length===0){
+container.innerHTML='<p style="color:#888;text-align:center;padding:40px;grid-column:1/-1">No content in this course yet.</p>';
+return;
+}
+container.innerHTML='';
+course.items.forEach(item=>{
+const card=document.createElement('div');
+card.className='card';
+let badgeClass='badge-folder',typeLabel='CONTENT',actionButtons='';
+if(item.type==='lecture'||item.isVideo){badgeClass='badge-lecture';typeLabel='LECTURE';actionButtons=`<button class="btn" onclick="playVideo('${item.videoUrl}','${item.title.replace(/'/g,"\'")}')">▶️ Play Video</button>`}
+else if(item.type==='dpp'){badgeClass='badge-dpp';typeLabel='DPP';actionButtons=`<button class="btn btn-purple" onclick="openPdf('${item.pdfUrl}','${item.title.replace(/'/g,"\'")}')">📄 Open DPP</button>`}
+else if(item.type==='notes'){badgeClass='badge-notes';typeLabel='NOTES';actionButtons=`<button class="btn btn-purple" onclick="openPdf('${item.pdfUrl}','${item.title.replace(/'/g,"\'")}')">📄 Open Notes</button>`}
+else if(item.type==='module'){badgeClass='badge-module';typeLabel='MODULE';actionButtons=`<button class="btn btn-purple" onclick="openPdf('${item.pdfUrl}','${item.title.replace(/'/g,"\'")}')">📄 Open Module</button>`}
+const duration=item.duration?formatDuration(item.duration):'';
+card.innerHTML=`<img src="${item.thumbnail}" class="thumb" onerror="this.style.display='none'" loading="lazy">
+<h3>${item.title}</h3>
+<span class="type-badge ${badgeClass}">${typeLabel}</span>
+<p class="content-meta">${duration?'Duration: '+duration:''}</p>
+<div class="content-actions">${actionButtons}</div>`;
+container.appendChild(card);
+});
+}
+
+function formatDuration(seconds){
+if(!seconds)return'';
+const hrs=Math.floor(seconds/3600);
+const mins=Math.floor((seconds%3600)/60);
+const secs=seconds%60;
+if(hrs>0)return`${hrs}:${mins.toString().padStart(2,'0')}:${secs.toString().padStart(2,'0')}`;
+return`${mins}:${secs.toString().padStart(2,'0')}`;
+}
+
+// ==================== VIDEO PLAYER ====================
+function playVideo(url,title){
+if(!url||url==='undefined'||url==='null'){showToast('❌ Invalid video URL.',true);return}
+currentVideoUrl=url;currentVideoTitle=title;
+document.getElementById('videoOverlay').style.display='flex';
+document.getElementById('videoTitle').innerText=title||'Now Playing';
+const video=document.getElementById('nativePlayer');
+video.pause();video.removeAttribute('src');video.innerHTML='';video.load();
+video.src=url;video.load();
+document.getElementById('playPauseBtn').innerText='⏸️';
+document.getElementById('progressFill').style.width='0%';
+document.getElementById('timeDisplay').innerText='0:00 / 0:00';
+document.getElementById('speedLabel').innerText='1x';
+video.playbackRate=1;
+video.onloadedmetadata=function(){
+video.play().then(()=>{setupVolumeBoost();updateTimeDisplay()}).catch(err=>console.log('Play error:',err));
+};
+video.onerror=function(){showToast('❌ Video failed to load. URL may be expired.',true)};
+video.ontimeupdate=function(){
+if(video.duration){
+document.getElementById('progressFill').style.width=((video.currentTime/video.duration)*100)+'%';
+updateTimeDisplay();
+}
+};
+video.onended=function(){document.getElementById('playPauseBtn').innerText='▶️'};
+}
+
+function togglePlayPause(){
+const video=document.getElementById('nativePlayer');
+const btn=document.getElementById('playPauseBtn');
+if(video.paused){video.play();btn.innerText='⏸️'}
+else{video.pause();btn.innerText='▶️'}
+}
+
+function seekVideo(event){
+const video=document.getElementById('nativePlayer');
+const rect=document.getElementById('progressBar').getBoundingClientRect();
+const pos=(event.clientX-rect.left)/rect.width;
+if(video.duration)video.currentTime=pos*video.duration;
+}
+
+function updateTimeDisplay(){
+const video=document.getElementById('nativePlayer');
+document.getElementById('timeDisplay').innerText=formatTime(video.currentTime)+' / '+formatTime(video.duration||0);
+}
+
+function formatTime(seconds){
+if(!seconds||isNaN(seconds))return'0:00';
+const mins=Math.floor(seconds/60);
+const secs=Math.floor(seconds%60);
+return`${mins}:${secs.toString().padStart(2,'0')}`;
+}
+
+function setVolume(value){
+document.getElementById('nativePlayer').volume=value/100;
+}
+
+function setupVolumeBoost(){
+const video=document.getElementById('nativePlayer');
+if(!audioCtx){
+try{
+audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+sourceNode=audioCtx.createMediaElementSource(video);
+gainNode=audioCtx.createGain();
+sourceNode.connect(gainNode);
+gainNode.connect(audioCtx.destination);
+gainNode.gain.value=1;
+}catch(e){console.log('Web Audio API not supported')}
+}
+}
+
+function toggleVolumeBoost(){
+if(!gainNode){setupVolumeBoost();if(!gainNode)return}
+isBoosted=!isBoosted;
+gainNode.gain.value=isBoosted?2.5:1;
+const btn=document.getElementById('volBoostBtn');
+btn.classList.toggle('active',isBoosted);
+btn.innerText=isBoosted?'🔊+':'🔊';
+showToast(isBoosted?'🔊 Volume Boost ON (2.5x)':'🔊 Volume Boost OFF');
+}
+
+function toggleSpeedMenu(){
+document.getElementById('speedMenu').classList.toggle('show');
+}
+
+function setSpeed(speed){
+const video=document.getElementById('nativePlayer');
+video.playbackRate=speed;
+document.getElementById('speedLabel').innerText=speed+'x';
+document.querySelectorAll('.speed-option').forEach(opt=>opt.classList.remove('active'));
+event.target.classList.add('active');
+document.getElementById('speedMenu').classList.remove('show');
+showToast('⚡ Speed: '+speed+'x');
+}
+
+// ==================== LANDSCAPE MODE - FULLY ENABLED ====================
+function toggleOrientation(){
+// Try screen orientation API first
+if(screen.orientation&&screen.orientation.lock){
+const current=screen.orientation.type;
+if(current.includes('portrait')){
+screen.orientation.lock('landscape').then(()=>{
+showToast('📱 Landscape Mode');
+// Force video container to fill screen
+document.querySelector('.video-container').style.height='100vh';
+document.querySelector('.video-container').style.width='100vw';
+}).catch(()=>{showToast('❌ Cannot lock orientation',true)});
+}else{
+screen.orientation.lock('portrait').then(()=>{
+showToast('📱 Portrait Mode');
+document.querySelector('.video-container').style.height='';
+document.querySelector('.video-container').style.width='';
+}).catch(()=>{showToast('❌ Cannot lock orientation',true)});
+}
+}else{
+// Fallback: toggle fullscreen as landscape substitute
+if(!document.fullscreenElement){
+document.getElementById('videoOverlay').requestFullscreen().then(()=>{
+showToast('📱 Fullscreen Mode (Landscape)');
+}).catch(()=>{showToast('❌ Fullscreen not supported',true)});
+}else{
+document.exitFullscreen();
+showToast('📱 Normal Mode');
+}
+}
+}
+
+async function togglePiP(){
+const video=document.getElementById('nativePlayer');
+try{
+if(document.pictureInPictureElement){
+await document.exitPictureInPicture();
+showToast('🖼️ PiP Closed');
+}else{
+await video.requestPictureInPicture();
+showToast('🖼️ Picture-in-Picture Active');
+}
+}catch(e){showToast('❌ PiP not supported',true)}
+}
+
+function closeVideo(){
+document.getElementById('videoOverlay').style.display='none';
+const video=document.getElementById('nativePlayer');
+video.pause();video.src='';video.load();
+document.getElementById('playPauseBtn').innerText='▶️';
+document.getElementById('progressFill').style.width='0%';
+document.getElementById('timeDisplay').innerText='0:00 / 0:00';
+document.getElementById('speedLabel').innerText='1x';
+document.getElementById('volBoostBtn').innerText='🔊';
+document.getElementById('volBoostBtn').classList.remove('active');
+document.getElementById('speedMenu').classList.remove('show');
+if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;gainNode=null;sourceNode=null}
+isBoosted=false;
+if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();
+// Reset container styles
+document.querySelector('.video-container').style.height='';
+document.querySelector('.video-container').style.width='';
+}
+
+function toggleFullscreen(){
+const overlay=document.getElementById('videoOverlay');
+if(!document.fullscreenElement){
+overlay.requestFullscreen().catch(()=>{showToast('❌ Fullscreen not supported',true)});
+}else{document.exitFullscreen()}
+}
+
+// ==================== PDF VIEWER ====================
+function openPdf(url,title){
+if(!url){showToast('❌ PDF URL missing!',true);return}
+document.getElementById('pdfOverlay').style.display='flex';
+document.getElementById('pdfTitle').innerText=title||'Document';
+document.getElementById('pdfFrame').src=url;
+}
+
+function closePdf(){
+document.getElementById('pdfOverlay').style.display='none';
+document.getElementById('pdfFrame').src='';
+}
+
+// ==================== ZIP DOWNLOAD ====================
+async function downloadAllZip(){
+if(allContentUrls.length===0){showToast('❌ No downloadable content',true);return}
+showToast('📦 Creating ZIP... Please wait');
+try{
+const zip=new JSZip();
+const folder=zip.folder("Premium_Content");
+let successCount=0;
+for(let i=0;i<allContentUrls.length;i++){
+const item=allContentUrls[i];
+try{
+const response=await fetch(item.url);
+if(response.ok){
+const blob=await response.blob();
+const ext=item.type==='video'?'.mp4':'.pdf';
+const filename=item.name.replace(/[^a-z0-9]/gi,'_')+ext;
+folder.file(filename,blob);
+successCount++;
+}
+}catch(e){console.log('Failed:',item.name,e)}
+}
+const indexHtml=`<!DOCTYPE html><html><head><title>Premium Content</title><style>
+body{font-family:sans-serif;background:#0a0a14;color:#fff;padding:20px}
+h1{color:#e94560}.item{background:#1e1e24;padding:15px;margin:10px 0;border-radius:10px}
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:bold}
+.video{background:#e74c3c}.pdf{background:#3498db}
+a{color:#3498db;text-decoration:none;font-size:16px}</style></head><body>
+<h1>📚 Premium Content</h1>${allContentUrls.map(item=>{
+const ext=item.type==='video'?'.mp4':'.pdf';
+const fn=item.name.replace(/[^a-z0-9]/gi,'_')+ext;
+return`<div class="item"><h3>${item.name}</h3><span class="badge ${item.type}">${item.type.toUpperCase()}</span><br><br><a href="${fn}" download>⬇️ Download</a></div>`
+}).join('')}</body></html>`;
+folder.file("index.html",indexHtml);
+const zipBlob=await zip.generateAsync({type:"blob"});
+saveAs(zipBlob,"Premium_Content.zip");
+showToast(`✅ ZIP Downloaded! (${successCount} files)`);
+}catch(e){console.error('ZIP failed:',e);showToast('❌ ZIP creation failed',true)}
+}
+
+function logout(){sessionStorage.clear();window.location.href='index.html'}
+
+// ==================== KEYBOARD SHORTCUTS ====================
+document.addEventListener('keydown',(e)=>{
+const videoOverlay=document.getElementById('videoOverlay');
+if(videoOverlay.style.display==='flex'){
+if(e.key===' '){e.preventDefault();togglePlayPause()}
+else if(e.key==='ArrowRight'){document.getElementById('nativePlayer').currentTime+=10}
+else if(e.key==='ArrowLeft'){document.getElementById('nativePlayer').currentTime-=10}
+else if(e.key==='f'||e.key==='F'){toggleFullscreen()}
+else if(e.key==='m'||e.key==='M'){const v=document.getElementById('nativePlayer');v.muted=!v.muted}
+}
+if(e.key==='Escape'){
+if(document.getElementById('videoOverlay').style.display==='flex')closeVideo();
+if(document.getElementById('pdfOverlay').style.display==='flex')closePdf();
+if(document.getElementById('externalOverlay').style.display==='flex')closeExternal();
+}
+});
+
+// Click video container to show controls
+document.getElementById('videoContainer').addEventListener('click',function(e){
+if(e.target===this||e.target.tagName==='VIDEO'){
+const controls=document.getElementById('customControls');
+controls.classList.toggle('show');
+setTimeout(()=>controls.classList.remove('show'),3000);
+}
+});
+</script>
+</body>
+</html>

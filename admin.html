@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Super Admin</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+body{font-family:sans-serif;background:#0a0a14;color:#fff;padding:20px}
+.section{background:#1e1e24;padding:20px;border-radius:12px;margin-bottom:20px;border:1px solid #333}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+th,td{border:1px solid #444;padding:10px;text-align:left}
+th{background:#e94560}
+.btn{padding:8px 15px;cursor:pointer;border:none;border-radius:5px;color:#fff;background:#3498db;margin:3px;transition:transform 0.1s;font-size:13px}
+.btn:active{transform:scale(0.95)}
+.btn-green{background:#2ecc71}
+.btn-red{background:#e74c3c}
+.btn-orange{background:#f39c12}
+.btn-purple{background:#9b59b6}
+input,select,textarea{width:100%;padding:10px;margin:5px 0 10px;background:#111;color:#fff;border:1px solid #444;border-radius:5px;font-size:14px}
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.95);z-index:1000;padding:20px;box-sizing:border-box;overflow-y:auto}
+.modal-content{background:#1e1e24;max-width:700px;margin:20px auto;padding:25px;border-radius:15px;border:1px solid #e94560}
+.status-pending{color:#f1c40f;font-weight:bold}
+.status-approved{color:#2ecc71;font-weight:bold}
+.status-rejected{color:#e74c3c;font-weight:bold}
+.no-data{color:#888;text-align:center;padding:20px}
+.filter-btns{margin-bottom:10px;display:flex;flex-wrap:wrap;gap:5px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2ecc71;color:#fff;padding:12px 24px;border-radius:8px;z-index:2000;display:none;font-weight:600}
+.toast.show{display:block}
+.toast-error{background:#e74c3c}
+.tab-container{display:flex;gap:10px;margin-bottom:15px;border-bottom:1px solid #333;padding-bottom:10px}
+.tab-btn{background:transparent;border:1px solid #e94560;color:#e94560;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:13px}
+.tab-btn.active{background:#e94560;color:#fff}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.content-card{background:#111;border:1px solid #333;border-radius:10px;padding:15px;margin:10px 0;text-align:left}
+.content-card h4{margin:0 0 8px;color:#fff;font-size:15px}
+.content-card p{margin:3px 0;color:#888;font-size:12px}
+.content-card .actions{margin-top:10px;display:flex;gap:5px}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:15px;margin-top:15px}
+.stat-box{background:#111;padding:15px;border-radius:10px;text-align:center}
+.stat-box .num{font-size:22px;font-weight:bold;color:#e94560}
+.stat-box .label{font-size:11px;color:#888;margin-top:5px}
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+
+<!-- Add Content Modal -->
+<div id="addModal" class="modal">
+<div class="modal-content">
+<h2 style="color:#e94560;margin-bottom:15px">📂 Add New Content</h2>
+
+<div class="tab-container">
+<button class="tab-btn active" onclick="switchTab('video')">🎬 Video</button>
+<button class="tab-btn" onclick="switchTab('pdf')">📄 PDF</button>
+<button class="tab-btn" onclick="switchTab('app')">📱 App/Link</button>
+</div>
+
+<div id="tab-video" class="tab-content active">
+<input type="text" id="vId" placeholder="Unique ID (e.g., physics_ch1_lec1)">
+<input type="text" id="vName" placeholder="Video Title">
+<select id="vAccess"><option value="public">Public (All Users)</option><option value="private">Private (Selected Users)</option></select>
+<input type="url" id="vUrl" placeholder="Direct Video URL (MP4, WebM, etc.)">
+<input type="url" id="vThumb" placeholder="Thumbnail Image URL (optional)">
+<textarea id="vDesc" rows="2" placeholder="Description (optional)"></textarea>
+</div>
+
+<div id="tab-pdf" class="tab-content">
+<input type="text" id="pId" placeholder="Unique ID (e.g., chemistry_notes_ch1)">
+<input type="text" id="pName" placeholder="PDF Title">
+<select id="pAccess"><option value="public">Public (All Users)</option><option value="private">Private (Selected Users)</option></select>
+<input type="url" id="pUrl" placeholder="Direct PDF URL">
+<input type="url" id="pThumb" placeholder="Thumbnail Image URL (optional)">
+<textarea id="pDesc" rows="2" placeholder="Description (optional)"></textarea>
+</div>
+
+<div id="tab-app" class="tab-content">
+<input type="text" id="aId" placeholder="Unique ID (e.g., calculator_tool)">
+<input type="text" id="aName" placeholder="Name/Title">
+<select id="aAccess"><option value="public">Public (All Users)</option><option value="private">Private (Selected Users)</option></select>
+<input type="url" id="aUrl" placeholder="Website/App URL">
+<input type="url" id="aThumb" placeholder="Thumbnail Image URL (optional)">
+<textarea id="aDesc" rows="2" placeholder="Description (optional)"></textarea>
+</div>
+
+<button class="btn btn-green" style="width:100%;margin-top:10px" onclick="saveContent()">💾 Save Content</button>
+<button class="btn btn-red" style="width:100%" onclick="closeModal()">Cancel</button>
+</div>
+</div>
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+<h2>⚙️ Super Admin Panel</h2>
+<button class="btn btn-red" onclick="logout()">Logout</button>
+</div>
+
+<div class="section">
+<h3>🔐 Change Admin Password</h3>
+<input type="password" id="oldPass" placeholder="Old Password">
+<input type="password" id="newPass" placeholder="New Password">
+<button class="btn" onclick="changeAdminPass()">Update Password</button>
+</div>
+
+<div class="section">
+<h3>👥 User Management</h3>
+<div class="filter-btns">
+<button class="btn btn-orange" onclick="renderUsers('pending')">⏳ Pending</button>
+<button class="btn btn-green" onclick="renderUsers('approved')">✅ Approved</button>
+<button class="btn btn-red" onclick="renderUsers('rejected')">❌ Rejected</button>
+<button class="btn" onclick="renderUsers('all')">📋 All</button>
+</div>
+<div id="userTable"></div>
+</div>
+
+<div class="section">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+<h3>📂 Content Management</h3>
+<button class="btn" style="background:#e94560" onclick="openModal()">➕ Add Content</button>
+</div>
+<div id="folderList"></div>
+</div>
+
+<div class="section">
+<h3>📢 Pop-up Manager</h3>
+<input type="text" id="popT" placeholder="Pop-up Title">
+<input type="url" id="popI" placeholder="Image URL (Optional)">
+<input type="url" id="popL" placeholder="Button Link URL">
+<div style="display:flex;gap:10px;margin-top:10px">
+<button class="btn btn-green" onclick="setPopup(true)">Activate</button>
+<button class="btn btn-red" onclick="setPopup(false)">Remove</button>
+</div>
+</div>
+
+<div class="section">
+<h3>📊 Quick Stats</h3>
+<div class="stats-grid">
+<div class="stat-box"><div class="num" id="totalUsers">0</div><div class="label">Total Users</div></div>
+<div class="stat-box"><div class="num" id="approvedUsers">0</div><div class="label">Approved</div></div>
+<div class="stat-box"><div class="num" id="pendingUsers">0</div><div class="label">Pending</div></div>
+<div class="stat-box"><div class="num" id="totalContent">0</div><div class="label">Content Items</div></div>
+</div>
+</div>
+
+<script>
+if(sessionStorage.getItem('isAdmin')!=='true')window.location.href='index.html';
+
+let currentFilter='pending';
+let currentTab='video';
+
+function showToast(msg,isError){
+const toast=document.getElementById('toast');
+toast.innerText=msg;
+toast.className='toast'+(isError?' toast-error':'')+' show';
+setTimeout(()=>toast.className='toast',3000);
+}
+
+function openModal(){document.getElementById('addModal').style.display='block'}
+function closeModal(){document.getElementById('addModal').style.display='none'}
+
+function switchTab(type){
+currentTab=type;
+document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+event.target.classList.add('active');
+document.getElementById('tab-'+type).classList.add('active');
+}
+
+function renderUsers(filter){
+currentFilter=filter;
+let users=JSON.parse(localStorage.getItem('portalUsers'))||[];
+let filtered=filter==='all'?users:users.filter(u=>u.status===filter);
+let html='<table><tr><th>Email</th><th>Password</th><th>Status</th><th>Registered</th><th>Actions</th></tr>';
+if(filtered.length===0){
+html+='<tr><td colspan="5" class="no-data">No '+filter+' users found.</td></tr>';
+}else{
+filtered.forEach(u=>{
+let idx=users.findIndex(x=>x.email===u.email);
+let cls=u.status==='pending'?'status-pending':u.status==='approved'?'status-approved':'status-rejected';
+html+='<tr><td>'+u.email+'</td><td>'+u.pass+'</td><td class="'+cls+'">'+(u.status?u.status.toUpperCase():'UNKNOWN')+'</td><td>'+(u.registeredAt?new Date(u.registeredAt).toLocaleDateString():'N/A')+'</td><td>';
+if(u.status==='pending'){
+html+='<button class="btn btn-green" onclick="updateStatus('+idx+','+'approved')">✅ Approve</button><button class="btn btn-red" onclick="updateStatus('+idx+','+'rejected')">❌ Reject</button>';
+} else if(u.status==='approved'){
+html+='<button class="btn btn-red" onclick="updateStatus('+idx+','+'rejected')">❌ Revoke</button>';
+} else {
+html+='<button class="btn btn-green" onclick="updateStatus('+idx+','+'approved')">✅ Re-Approve</button>';
+}
+html+='<button class="btn btn-orange" onclick="grantAccess('+idx+')">🔑 Access</button></td></tr>';
+});
+}
+document.getElementById('userTable').innerHTML=html+'</table>';
+updateStats();
+}
+
+function updateStatus(idx,status){
+let users=JSON.parse(localStorage.getItem('portalUsers'))||[];
+if(idx>=0&&idx<users.length){
+users[idx].status=status;
+localStorage.setItem('portalUsers',JSON.stringify(users));
+renderUsers(currentFilter);
+showToast('User '+users[idx].email+' is now '+status.toUpperCase()+'!');
+}else{showToast('Error: User not found!',true)}
+}
+
+function grantAccess(idx){
+let users=JSON.parse(localStorage.getItem('portalUsers'))||[];
+let folders=JSON.parse(localStorage.getItem('siteFolders'))||[];
+if(folders.length===0){showToast('Add private content first!',true);return}
+let opts=folders.map((f,i)=>i+': '+f.name+' ('+f.id+')').join('\n');
+let sel=prompt('Enter content index to grant access:\n'+opts);
+if(sel!==null){
+let fi=parseInt(sel);
+if(folders[fi]){
+if(!users[idx].privateAccess)users[idx].privateAccess=[];
+if(!users[idx].privateAccess.includes(folders[fi].id)){
+users[idx].privateAccess.push(folders[fi].id);
+localStorage.setItem('portalUsers',JSON.stringify(users));
+showToast('✅ Access granted: '+folders[fi].name);
+}else{showToast('User already has access!',true)}
+}
+}
+}
+
+function changeAdminPass(){
+let cur=localStorage.getItem('adminPassword')||'admin@gmail.com123';
+let old=document.getElementById('oldPass').value;
+let nw=document.getElementById('newPass').value;
+if(!old||!nw){showToast('Fill both fields!',true);return}
+if(old===cur){localStorage.setItem('adminPassword',nw);showToast('✅ Password Changed!');document.getElementById('oldPass').value='';document.getElementById('newPass').value=''}
+else{showToast('❌ Wrong Old Password!',true)}
+}
+
+function saveContent(){
+let id,name,access,url,thumb,desc;
+if(currentTab==='video'){
+id=document.getElementById('vId').value.trim();
+name=document.getElementById('vName').value.trim();
+access=document.getElementById('vAccess').value;
+url=document.getElementById('vUrl').value.trim();
+thumb=document.getElementById('vThumb').value.trim();
+desc=document.getElementById('vDesc').value.trim();
+}else if(currentTab==='pdf'){
+id=document.getElementById('pId').value.trim();
+name=document.getElementById('pName').value.trim();
+access=document.getElementById('pAccess').value;
+url=document.getElementById('pUrl').value.trim();
+thumb=document.getElementById('pThumb').value.trim();
+desc=document.getElementById('pDesc').value.trim();
+}else{
+id=document.getElementById('aId').value.trim();
+name=document.getElementById('aName').value.trim();
+access=document.getElementById('aAccess').value;
+url=document.getElementById('aUrl').value.trim();
+thumb=document.getElementById('aThumb').value.trim();
+desc=document.getElementById('aDesc').value.trim();
+}
+if(!id||!name||!url){showToast('ID, Name and URL are required!',true);return}
+
+let folders=JSON.parse(localStorage.getItem('siteFolders'))||[];
+if(folders.some(f=>f.id===id)){showToast('Content ID already exists!',true);return}
+
+folders.push({id:id,name:name,type:access,contentType:currentTab,url:url,thumb:thumb,desc:desc,createdAt:new Date().toISOString()});
+localStorage.setItem('siteFolders',JSON.stringify(folders));
+closeModal();
+
+// Clear all inputs
+['vId','vName','vUrl','vThumb','vDesc','pId','pName','pUrl','pThumb','pDesc','aId','aName','aUrl','aThumb','aDesc'].forEach(x=>{
+let el=document.getElementById(x);if(el)el.value='';
+});
+
+renderFolders();
+showToast('✅ Content Saved!');
+}
+
+function renderFolders(){
+let folders=JSON.parse(localStorage.getItem('siteFolders'))||[];
+let html='';
+if(folders.length===0){
+html='<div class="no-data">No content added yet. Click "Add Content" to start.</div>';
+}else{
+folders.forEach((f,i)=>{
+let icon=f.contentType==='video'?'🎬':f.contentType==='pdf'?'📄':'📱';
+let badge=f.type==='public'?'🟢 Public':'🔴 Private';
+html+='<div class="content-card">';
+html+='<h4>'+icon+' '+f.name+'</h4>';
+html+='<p><strong>ID:</strong> '+f.id+' | <strong>Type:</strong> '+f.contentType.toUpperCase()+' | '+badge+'</p>';
+html+='<p><strong>URL:</strong> <span style="color:#3498db;word-break:break-all">'+f.url+'</span></p>';
+if(f.desc)html+='<p><strong>Desc:</strong> '+f.desc+'</p>';
+html+='<div class="actions">';
+html+='<button class="btn btn-purple" onclick="testContent('+i+')">▶️ Test</button>';
+html+='<button class="btn btn-orange" onclick="editContent('+i+')">✏️ Edit</button>';
+html+='<button class="btn btn-red" onclick="deleteFolder('+i+')">🗑️ Delete</button>';
+html+='</div></div>';
+});
+}
+document.getElementById('folderList').innerHTML=html;
+updateStats();
+}
+
+function testContent(idx){
+let folders=JSON.parse(localStorage.getItem('siteFolders'))||[];
+if(folders[idx]){
+let f=folders[idx];
+if(f.contentType==='video'){
+// Open in dashboard video player
+sessionStorage.setItem('testVideoUrl',f.url);
+sessionStorage.setItem('testVideoTitle',f.name);
+window.open('dashboard.html?test=1','_blank');
+}else if(f.contentType==='pdf'){
+window.open(f.url,'_blank');
+}else{
+window.open(f.url,'_blank');
+}
+}
+}
+
+function editContent(idx){
+let folders=JSON.parse(localStorage.getItem('siteFolders'))||[];
+if(!folders[idx])return;
+let f=folders[idx];
+let newName=prompt('Edit name:',f.name);
+if(newName!==null&&newName.trim()!==''){
+folders[idx].name=newName.trim();
+let newUrl=prompt('Edit URL:',f.url);
+if(newUrl!==null&&newUrl.trim()!==''){
+folders[idx].url=newUrl.trim();
+localStorage.setItem('siteFolders',JSON.stringify(folders));
+renderFolders();
+showToast('✅ Content Updated!');
+}
+}
+}
+
+function deleteFolder(idx){
+let folders=JSON.parse(localStorage.getItem('siteFolders'))||[];
+if(confirm('Delete "'+folders[idx].name+'"? This cannot be undone.')){
+folders.splice(idx,1);
+localStorage.setItem('siteFolders',JSON.stringify(folders));
+renderFolders();
+showToast('🗑️ Content Deleted');
+}
+}
+
+function setPopup(active){
+let popups=[{active:active,title:document.getElementById('popT').value.trim()||'Notification',img:document.getElementById('popI').value.trim(),link:document.getElementById('popL').value.trim()||'#',updatedAt:new Date().toISOString()}];
+localStorage.setItem('sitePopups',JSON.stringify(popups));
+showToast(active?'✅ Pop-up Active!':'🗑️ Pop-up Removed!');
+}
+
+function updateStats(){
+let users=JSON.parse(localStorage.getItem('portalUsers'))||[];
+let folders=JSON.parse(localStorage.getItem('siteFolders'))||[];
+document.getElementById('totalUsers').innerText=users.length;
+document.getElementById('approvedUsers').innerText=users.filter(u=>u.status==='approved').length;
+document.getElementById('pendingUsers').innerText=users.filter(u=>u.status==='pending').length;
+document.getElementById('totalContent').innerText=folders.length;
+}
+
+function logout(){sessionStorage.clear();window.location.href='index.html'}
+
+window.onload=function(){renderUsers('pending');renderFolders();};
+</script>
+</body>
+</html>
